@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">BaseOS</string>
+    <string name="notification_listener_label">BaseOS Alerts &amp; Replies</string>
+</resources>
