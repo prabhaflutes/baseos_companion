@@ -1,0 +1,26 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Upper left arm of V -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M34.5,35.5 L42.5,35.5 L49.0,49.8 Q45.2,49.0 41.8,51.2 Z" />
+    <!-- Upper right arm of V -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M65.5,35.5 L73.5,35.5 L62.0,58.0 Q58.5,58.8 55.8,56.5 Z" />
+    <!-- Lower V body below sound wave -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M43.2,55.5 Q46.5,53.2 50.2,54.8 L54.0,63.2 L55.3,60.6 Q58.5,62.4 61.5,61.6 L56.8,71.2 Q54.0,73.5 51.2,71.2 Z" />
+    <!-- Continuous flowing sound wave slicing across the V -->
+    <path
+        android:strokeColor="#000000"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000"
+        android:pathData="M29,55.2 C34.5,56.8 39.2,50.8 45.2,50.8 C51.0,50.8 53.6,59.4 59.5,59.4 C65.2,59.4 70.5,52.8 79.0,54.6" />
+</vector>

@@ -47,7 +47,7 @@ class HfpDisconnectReceiver : BroadcastReceiver() {
             } else {
                 null
             }
-        }.getOrNull() ?: "BaseOS Handset"
+        }.getOrNull() ?: com.baseos.companion.BrandConfig.HANDSET_DEFAULT_NAME
 
         val app = context.applicationContext as? BaseOsApp ?: return
         val loc = getBestLastLocation(context) ?: return

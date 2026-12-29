@@ -95,9 +95,10 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "BaseOS",
+                    text = com.baseos.companion.BrandConfig.APP_NAME,
                     style = MaterialTheme.typography.headlineLarge.copy(fontSize = 27.sp),
-                    color = BaseOsColors.InkPrimary
+                    color = BaseOsColors.InkPrimary,
+                    maxLines = 1
                 )
                 ConnectionStatusPill(mode = uiState.connectionMode, version = status.version)
             }
@@ -123,7 +124,7 @@ fun HomeScreen(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(18.dp)
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 HandsetIllustration(sosActive = status.sosActive)
                 Column(modifier = Modifier.weight(1f)) {
@@ -135,7 +136,8 @@ fun HomeScreen(
                             else -> "BT Waiting"
                         },
                         style = MaterialTheme.typography.headlineSmall.copy(fontSize = 20.sp),
-                        color = if (status.sosActive) BaseOsColors.SosRed else BaseOsColors.ForestGreen
+                        color = if (status.sosActive) BaseOsColors.SosRed else BaseOsColors.ForestGreen,
+                        maxLines = 1
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
@@ -162,7 +164,7 @@ fun HomeScreen(
                                 containerColor = BaseOsColors.ForestGreen,
                                 contentColor = Color.White
                             ),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                             modifier = Modifier.height(36.dp)
                         ) {
                             if (uiState.isSyncing) {
@@ -172,20 +174,25 @@ fun HomeScreen(
                                     strokeWidth = 2.dp
                                 )
                             } else {
-                                Text("Sync Now", style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp))
+                                Text(
+                                    "Sync Now",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
+                                    maxLines = 1
+                                )
                             }
                         }
                         OutlinedButton(
                             onClick = onOpenFind,
                             shape = RoundedCornerShape(999.dp),
                             border = BorderStroke(1.dp, BaseOsColors.BorderStrong),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                             modifier = Modifier.height(36.dp)
                         ) {
                             Text(
                                 "Find",
                                 style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
-                                color = BaseOsColors.InkPrimary
+                                color = BaseOsColors.InkPrimary,
+                                maxLines = 1
                             )
                         }
                     }

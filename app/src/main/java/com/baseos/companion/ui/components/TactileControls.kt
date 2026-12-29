@@ -113,16 +113,16 @@ fun TactileKeyButton(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 6.dp),
+                .padding(horizontal = 4.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.titleMedium.copy(
-                    fontSize = if (sublabel == null) 13.sp else 17.sp,
+                    fontSize = if (sublabel == null) 12.5.sp else 17.sp,
                     fontWeight = FontWeight.SemiBold,
-                    letterSpacing = if (sublabel == null) 0.4.sp else 0.sp
+                    letterSpacing = if (sublabel == null) 0.2.sp else 0.sp
                 ),
                 color = contentColor,
                 maxLines = 1

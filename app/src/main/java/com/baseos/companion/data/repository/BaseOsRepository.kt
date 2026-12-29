@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import android.provider.OpenableColumns
+import com.baseos.companion.BrandConfig
 import com.baseos.companion.data.api.AlertAppId
 import com.baseos.companion.data.api.ApiResult
 import com.baseos.companion.data.api.AppAlertRule
@@ -24,6 +25,7 @@ import com.baseos.companion.data.demo.DemoHandsetEngine
 import com.baseos.companion.data.local.CompanionPreferences
 import com.baseos.companion.data.local.StoredSettings
 import com.baseos.companion.service.ReplyActionCache
+import com.baseos.companion.util.HandsetDiscovery
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -71,7 +73,9 @@ data class AppUiState(
     val capturedAlerts: List<CapturedAlert> = emptyList(),
     val fs: FsUiState = FsUiState(),
     val demoSimCallActive: Boolean = false,
-    val demoSimSdReady: Boolean = false
+    val demoSimSdReady: Boolean = false,
+    val isDiscovering: Boolean = false,
+    val discoveryStatus: String? = null
 ) {
     val isCallBannerVisible: Boolean
         get() = settings.autoPauseOnCall &&
@@ -192,7 +196,7 @@ class BaseOsRepository(private val appContext: Context) {
                         _state.update {
                             it.copy(
                                 pinPromptVisible = true,
-                                pinErrorMessage = "BaseOS requires your 4-digit Mirror PIN."
+                                pinErrorMessage = "${BrandConfig.OS_NAME} requires your 4-digit Mirror PIN."
                             )
                         }
                         delay(1500L)
@@ -313,6 +317,52 @@ class BaseOsRepository(private val appContext: Context) {
         }
     }
 
+    fun autoDiscoverHandset() {
+        if (_state.value.isDiscovering) return
+        scope.launch {
+            _state.update { it.copy(isDiscovering = true, discoveryStatus = "Searching local Wi-Fi / hotspot…") }
+            val found = HandsetDiscovery.discover(appContext) { step ->
+                _state.update { it.copy(discoveryStatus = step) }
+            }
+            if (found != null) {
+                prefs.setHost(found.host)
+                val statusRes = api.getStatus(found.host, _state.value.settings.mirrorPin)
+                when (statusRes) {
+                    is ApiResult.Success -> _state.update {
+                        it.copy(
+                            status = statusRes.data,
+                            apiStatusSupported = true,
+                            connectionMode = ConnectionMode.LIVE_CONNECTED
+                        )
+                    }
+                    is ApiResult.EndpointUnsupported -> _state.update {
+                        it.copy(apiStatusSupported = false, connectionMode = ConnectionMode.LIVE_CONNECTED)
+                    }
+                    is ApiResult.PinRequired -> _state.update { it.copy(pinPromptVisible = true) }
+                    else -> Unit
+                }
+                prefs.setDemoMode(false)
+                lastFrameSeq = 0L
+                _state.update {
+                    it.copy(
+                        isDiscovering = false,
+                        latencyMs = found.latencyMs,
+                        discoveryStatus = "Found ${BrandConfig.OS_NAME} handset via ${found.source} (${found.latencyMs} ms)"
+                    )
+                }
+                emitMessage("Connected to ${BrandConfig.OS_NAME} handset (${found.latencyMs} ms)")
+            } else {
+                _state.update {
+                    it.copy(
+                        isDiscovering = false,
+                        discoveryStatus = "No handset found on current Wi-Fi / hotspot"
+                    )
+                }
+                emitMessage("No ${BrandConfig.OS_NAME} handset found — check Wi-Fi or stay in Demo Mode")
+            }
+        }
+    }
+
     fun testConnection(autoDisableDemo: Boolean = true) {
         scope.launch {
             val host = _state.value.settings.host
@@ -320,7 +370,11 @@ class BaseOsRepository(private val appContext: Context) {
             when (val ping = api.pingRoot(host)) {
                 is ApiResult.Success -> {
                     _state.update {
-                        it.copy(latencyMs = ping.data, connectionMode = ConnectionMode.LIVE_CONNECTED)
+                        it.copy(
+                            latencyMs = ping.data,
+                            connectionMode = ConnectionMode.LIVE_CONNECTED,
+                            discoveryStatus = "Connected (${ping.data} ms)"
+                        )
                     }
                     val statusRes = api.getStatus(host, pin)
                     if (statusRes is ApiResult.Success) {
@@ -333,10 +387,10 @@ class BaseOsRepository(private val appContext: Context) {
                     if (autoDisableDemo && _state.value.settings.demoMode) {
                         prefs.setDemoMode(false)
                     }
-                    emitMessage("Connected to $host (${ping.data} ms)")
+                    emitMessage("Connected to ${BrandConfig.OS_NAME} handset (${ping.data} ms)")
                 }
                 is ApiResult.Error -> {
-                    emitMessage("Could not reach $host: ${ping.message}")
+                    emitMessage("Could not reach handset: ${ping.message}")
                 }
                 else -> Unit
             }
@@ -360,7 +414,7 @@ class BaseOsRepository(private val appContext: Context) {
                     is ApiResult.Success -> {
                         api.saveSpeedDial(cur.settings.host, cur.settings.mirrorPin, cur.settings.speedDial)
                         _state.update { it.copy(isSyncing = false, lastSyncMs = System.currentTimeMillis()) }
-                        emitMessage("Synced with BaseOS")
+                        emitMessage("Synced with ${BrandConfig.OS_NAME}")
                     }
                     is ApiResult.EndpointUnsupported -> {
                         _state.update { it.copy(isSyncing = false, lastSyncMs = System.currentTimeMillis()) }
@@ -388,7 +442,7 @@ class BaseOsRepository(private val appContext: Context) {
                 emitMessage("Simulated soft reboot complete")
             } else {
                 when (val res = api.softReboot(cur.settings.host, cur.settings.mirrorPin)) {
-                    is ApiResult.Success -> emitMessage("BaseOS is rebooting...")
+                    is ApiResult.Success -> emitMessage("${BrandConfig.OS_NAME} is rebooting...")
                     is ApiResult.EndpointUnsupported -> emitMessage("/api/reboot not present on current firmware")
                     is ApiResult.PinRequired -> _state.update { it.copy(pinPromptVisible = true) }
                     is ApiResult.Error -> emitMessage("Reboot failed: ${res.message}")
@@ -549,7 +603,7 @@ class BaseOsRepository(private val appContext: Context) {
         val sample = CapturedAlert(
             id = "test-${System.currentTimeMillis()}",
             appId = AlertAppId.WHATSAPP,
-            sender = "BaseOS Test",
+            sender = "${BrandConfig.APP_NAME} Test",
             text = "Test message delivered to handset",
             timestampMs = System.currentTimeMillis(),
             canReply = false,
@@ -559,15 +613,15 @@ class BaseOsRepository(private val appContext: Context) {
         scope.launch {
             val cur = _state.value
             if (cur.settings.demoMode) {
-                demo.showToast("Test Message", "Hello from Companion app!")
+                demo.showToast("Test Message", "Hello from ${BrandConfig.APP_NAME}!")
                 refreshDemoSnapshot()
                 emitMessage("Test message sent to demo handset")
             } else {
                 val payload = NotifyPayload(
                     id = sample.id,
                     app = "test",
-                    sender = "Companion",
-                    text = "Hello from BaseOS Companion!",
+                    sender = BrandConfig.APP_NAME,
+                    text = "Hello from ${BrandConfig.APP_NAME}!",
                     isTest = true,
                     canReply = false
                 )
@@ -764,7 +818,7 @@ class BaseOsRepository(private val appContext: Context) {
                     when (res) {
                         is ApiResult.Success -> emitMessage(res.data)
                         is ApiResult.PinRequired -> _state.update { it.copy(pinPromptVisible = true) }
-                        is ApiResult.EndpointUnsupported -> emitMessage("Endpoint unavailable — upgrade BaseOS firmware for arbitrary uploads")
+                        is ApiResult.EndpointUnsupported -> emitMessage("Endpoint unavailable — upgrade ${BrandConfig.OS_NAME} firmware for arbitrary uploads")
                         is ApiResult.Error -> emitMessage("Upload failed: ${res.message}")
                         else -> Unit
                     }

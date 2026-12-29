@@ -1,7 +1,9 @@
 package com.baseos.companion.ui.screens.settings
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,16 +16,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.baseos.companion.BrandConfig
 import com.baseos.companion.data.api.LastHandsetLocation
 import com.baseos.companion.data.repository.AppUiState
 import com.baseos.companion.ui.components.BaseOsCard
@@ -62,12 +70,14 @@ fun SettingsScreen(
     onToggleDemoCall: (Boolean) -> Unit,
     onToggleDemoSd: (Boolean) -> Unit,
     onSimulateDisconnectPin: (LastHandsetLocation) -> Unit,
+    onAutoDiscover: () -> Unit,
     onSaveConnection: (host: String, pin: String) -> Unit,
     onTestConnection: () -> Unit,
     onSoftReboot: () -> Unit
 ) {
     var hostInput by remember(uiState.settings.host) { mutableStateOf(uiState.settings.host) }
     var pinInput by remember(uiState.settings.mirrorPin) { mutableStateOf(uiState.settings.mirrorPin) }
+    var showAdvancedIp by remember { mutableStateOf(false) }
     var showRebootConfirm by remember { mutableStateOf(false) }
 
     val status = uiState.status
@@ -130,7 +140,7 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                         Text("Simulate Active Call", style = MaterialTheme.typography.titleSmall)
                         Text("Shows calm mint Wi-Fi paused banner", style = MaterialTheme.typography.bodySmall)
                     }
@@ -142,7 +152,7 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                         Text("Simulate SD Card", style = MaterialTheme.typography.titleSmall)
                         Text("Enables virtual 32 GB SD card in Files tab", style = MaterialTheme.typography.bodySmall)
                     }
@@ -159,7 +169,7 @@ fun SettingsScreen(
                                 timestampMs = System.currentTimeMillis(),
                                 batteryPct = status.batteryPct,
                                 isExample = false,
-                                deviceName = "BaseOS Handset (Demo)"
+                                deviceName = "${BrandConfig.HANDSET_DEFAULT_NAME} (Demo)"
                             )
                         )
                     },
@@ -172,71 +182,129 @@ fun SettingsScreen(
             }
         }
 
-        // Connection Card
+        // Connection Card — 1-Tap Auto-Discover primary flow; Manual IP hidden under Advanced toggle
         BaseOsCard(cornerRadius = 22.dp, contentPadding = PaddingValues(16.dp)) {
-            Text("BaseOS Connection", style = MaterialTheme.typography.titleMedium)
+            Text("${BrandConfig.OS_NAME} Handset Connection", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(4.dp))
             Text(
-                "Local Wi-Fi or Phone Hotspot HTTP (no BLE or SPP stacks).",
+                "Connects automatically over local Wi-Fi or your phone hotspot (no BLE or SPP stacks).",
                 style = MaterialTheme.typography.bodySmall
             )
-            Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
-                value = hostInput,
-                onValueChange = { hostInput = it },
-                label = { Text("BaseOS IP or hostname") },
-                placeholder = { Text("baseos.local or 192.168.43.xxx") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("baseos.local", "192.168.43.1", "192.168.4.1").forEach { preset ->
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = BaseOsColors.ChipNeutral,
-                        onClick = { hostInput = preset }
-                    ) {
-                        Text(
-                            preset,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            style = MaterialTheme.typography.labelSmall.tabular(),
-                            color = BaseOsColors.InkPrimary
-                        )
-                    }
+            Spacer(Modifier.height(14.dp))
+
+            Button(
+                onClick = onAutoDiscover,
+                enabled = !uiState.isDiscovering,
+                shape = RoundedCornerShape(999.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = BaseOsColors.ForestGreen),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+            ) {
+                if (uiState.isDiscovering) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        color = Color.White,
+                        strokeWidth = 2.dp
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text("Scanning…", fontWeight = FontWeight.SemiBold)
+                } else {
+                    Icon(Icons.Rounded.Radar, contentDescription = null, modifier = Modifier.size(19.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Auto-Discover Handset", fontWeight = FontWeight.SemiBold)
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
-                value = pinInput,
-                onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) pinInput = it },
-                label = { Text("Optional 4-digit Mirror PIN") },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(
-                    onClick = {
-                        onSaveConnection(hostInput, pinInput)
-                        onTestConnection()
-                    },
-                    shape = RoundedCornerShape(999.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = BaseOsColors.ForestGreen),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("Save & Connect")
-                }
-            }
-            uiState.latencyMs?.let { ms ->
+
+            if (uiState.discoveryStatus != null) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "Last ping: $ms ms · JSON API: ${if (uiState.apiStatusSupported) "Ready" else "Fallback (/fb + /key)"}",
+                    text = uiState.discoveryStatus,
+                    style = MaterialTheme.typography.bodySmall.tabular(),
+                    color = BaseOsColors.ForestGreen
+                )
+            } else if (!uiState.settings.demoMode && uiState.latencyMs != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "Linked · ${uiState.latencyMs} ms · JSON API: ${if (uiState.apiStatusSupported) "Ready" else "Fallback (/fb + /key)"}",
                     style = MaterialTheme.typography.bodySmall.tabular(),
                     color = BaseOsColors.InkSecondary
                 )
+            }
+
+            Spacer(Modifier.height(12.dp))
+            HorizontalDivider(color = BaseOsColors.BorderSubtle)
+
+            // Collapsed by default — normal users never need to enter an IP address
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showAdvancedIp = !showAdvancedIp }
+                    .padding(top = 10.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Advanced · Manual IP",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = BaseOsColors.InkSecondary
+                )
+                Icon(
+                    imageVector = if (showAdvancedIp) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    contentDescription = if (showAdvancedIp) "Hide advanced settings" else "Show advanced settings",
+                    tint = BaseOsColors.InkSecondary
+                )
+            }
+
+            AnimatedVisibility(visible = showAdvancedIp) {
+                Column(modifier = Modifier.padding(top = 10.dp)) {
+                    OutlinedTextField(
+                        value = hostInput,
+                        onValueChange = { hostInput = it },
+                        label = { Text("Handset IP or hostname") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("baseos.local", "192.168.43.1", "192.168.4.1").forEach { preset ->
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = BaseOsColors.ChipNeutral,
+                                onClick = { hostInput = preset }
+                            ) {
+                                Text(
+                                    preset,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    style = MaterialTheme.typography.labelSmall.tabular(),
+                                    color = BaseOsColors.InkPrimary
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = pinInput,
+                        onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) pinInput = it },
+                        label = { Text("Optional 4-digit Mirror PIN") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedButton(
+                        onClick = {
+                            onSaveConnection(hostInput, pinInput)
+                            onTestConnection()
+                        },
+                        shape = RoundedCornerShape(999.dp),
+                        border = BorderStroke(1.dp, BaseOsColors.ForestGreen),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Save & Connect", color = BaseOsColors.ForestGreen, fontWeight = FontWeight.SemiBold)
+                    }
+                }
             }
         }
 
@@ -244,7 +312,7 @@ fun SettingsScreen(
         BaseOsCard(cornerRadius = 22.dp, contentPadding = PaddingValues(16.dp)) {
             Text("Device Diagnostics", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(10.dp))
-            DiagRow("Firmware", "BaseOS v${status.version}")
+            DiagRow("Firmware", "${BrandConfig.OS_NAME} v${status.version}")
             DiagRow("Device ID", status.deviceId)
             DiagRow("Battery", if (status.batteryPct >= 0) "${status.batteryPct}%" else "USB / Unknown")
             DiagRow("SD Card", if (status.sdReady) "Ready (${status.sdTotalMb} MB)" else "No SD attached")
@@ -304,7 +372,7 @@ fun SettingsScreen(
             onDismissRequest = { showRebootConfirm = false },
             containerColor = BaseOsColors.SurfaceCard,
             shape = RoundedCornerShape(22.dp),
-            title = { Text("Soft Reboot BaseOS?") },
+            title = { Text("Soft Reboot ${BrandConfig.OS_NAME}?") },
             text = { Text("This briefly drops Bluetooth HFP & Wi-Fi while the ESP32 restarts (~3 seconds).") },
             confirmButton = {
                 Button(

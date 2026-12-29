@@ -29,16 +29,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
+import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FileCopy
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.GraphicEq
-import androidx.compose.material.icons.outlined.InsertDriveFile
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.SdCardAlert
 import androidx.compose.material.icons.outlined.Share
@@ -508,7 +508,7 @@ fun FilesScreen(
             title = { Text(if (isSystemFile) "Delete System File?" else "Delete Item?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Remove \"${path.substringAfterLast('/')}\" from the BaseOS SD card? This cannot be undone.")
+                    Text("Remove \"${path.substringAfterLast('/')}\" from the ${com.baseos.companion.BrandConfig.OS_NAME} SD card? This cannot be undone.")
                     if (isSystemFile) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
@@ -516,7 +516,7 @@ fun FilesScreen(
                             border = BorderStroke(1.dp, BaseOsColors.AmberBorder)
                         ) {
                             Text(
-                                "Warning: $path is used by BaseOS handset features. Deleting it may reset saved data.",
+                                "Warning: $path is used by ${com.baseos.companion.BrandConfig.OS_NAME} handset features. Deleting it may reset saved data.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = BaseOsColors.AmberFg,
                                 modifier = Modifier.padding(10.dp)
@@ -772,7 +772,7 @@ private fun FileEntryRow(
                     }
                     DropdownMenuItem(
                         text = { Text("Move") },
-                        leadingIcon = { Icon(Icons.Outlined.DriveFileMove, null) },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Outlined.DriveFileMove, null) },
                         onClick = { menuExpanded = false; onMove() }
                     )
                     DropdownMenuItem(
@@ -801,7 +801,7 @@ private fun fileBadgeStyle(entry: FsEntry): FileBadge {
         n.endsWith(".bapp") || n.endsWith(".bin") -> FileBadge(Icons.Outlined.Inventory2, Color(0xFFEEF2FF), Color(0xFF4F46E5))
         n.endsWith(".txt") || n.endsWith(".vcf") || n.endsWith(".json") || n.endsWith(".log") ->
             FileBadge(Icons.Outlined.Description, Color(0xFFE0F2FE), Color(0xFF0284C7))
-        else -> FileBadge(Icons.Outlined.InsertDriveFile, BaseOsColors.ChipNeutral, BaseOsColors.InkSecondary)
+        else -> FileBadge(Icons.AutoMirrored.Outlined.InsertDriveFile, BaseOsColors.ChipNeutral, BaseOsColors.InkSecondary)
     }
 }
 
@@ -841,7 +841,7 @@ private fun NoSdStateCard(
                 color = BaseOsColors.InkPrimary
             )
             Text(
-                text = "Voice Memos, .bapp Apps, and wireless file browsing require a microSD card in the BaseOS handset.",
+                text = "Voice Memos, .bapp Apps, and wireless file browsing require a microSD card in the ${com.baseos.companion.BrandConfig.OS_NAME} handset.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = BaseOsColors.InkSecondary,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center

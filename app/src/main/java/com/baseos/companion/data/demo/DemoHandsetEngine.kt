@@ -110,11 +110,11 @@ class DemoHandsetEngine {
         )
         virtualFiles["/notes.txt"] = VirtualFile(
             data = (
-                "BaseOS v4.2 Field Notes\n" +
+                "${com.baseos.companion.BrandConfig.OS_NAME} v4.2 Field Notes\n" +
                     "-----------------------\n" +
                     "- HFP calling dedicated to Bluetooth Classic (240 MHz).\n" +
                     "- Wi-Fi HTTP mirror pauses automatically during active calls.\n" +
-                    "- Use the Companion app Files tab to drop .bapp apps into /apps.\n"
+                    "- Use the ${com.baseos.companion.BrandConfig.APP_NAME} Files tab to drop .bapp apps into /apps.\n"
                 ).toByteArray(Charsets.UTF_8),
             modifiedMs = now - 14_400_000L
         )

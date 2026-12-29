@@ -236,6 +236,7 @@ fun BaseOsNavHost(repository: BaseOsRepository) {
                             repository.emitMessage("Saved sample disconnect GPS pin")
                         },
                         onSaveConnection = { host, pin -> repository.updateHostAndPin(host, pin) },
+                        onAutoDiscover = { repository.autoDiscoverHandset() },
                         onTestConnection = { repository.testConnection(autoDisableDemo = true) },
                         onSoftReboot = { repository.softReboot() }
                     )
@@ -278,7 +279,7 @@ fun BaseOsNavHost(repository: BaseOsRepository) {
         }
     }
 
-    if (uiState.pinPromptVisible) {
+    if (uiState.pinPromptVisible && !uiState.settings.demoMode) {
         PinPromptDialog(
             errorMessage = uiState.pinErrorMessage,
             onDismiss = { repository.dismissPinPrompt() },

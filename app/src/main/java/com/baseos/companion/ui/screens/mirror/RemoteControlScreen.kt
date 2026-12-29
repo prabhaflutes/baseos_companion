@@ -38,6 +38,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,11 +46,12 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.baseos.companion.data.api.BaseOsKeys
 import com.baseos.companion.data.repository.AppUiState
-import com.baseos.companion.service.MediaExportHelper
+import com.baseos.companion.service.ScreenshotSaver
 import com.baseos.companion.ui.components.BaseOsCircleButton
 import com.baseos.companion.ui.components.CallActiveBanner
 import com.baseos.companion.ui.components.DpadArrowTarget
@@ -57,6 +59,7 @@ import com.baseos.companion.ui.components.HoldForSosButton
 import com.baseos.companion.ui.components.MirrorCanvas
 import com.baseos.companion.ui.components.TactileKeyButton
 import com.baseos.companion.ui.theme.BaseOsColors
+import kotlinx.coroutines.launch
 
 @Composable
 fun RemoteControlScreen(
@@ -71,7 +74,9 @@ fun RemoteControlScreen(
     onMessage: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var showTextDialog by remember { mutableStateOf(false) }
+    var savingShot by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
         onMirrorVisibilityChanged(true)
@@ -99,7 +104,8 @@ fun RemoteControlScreen(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.weight(1f)
             ) {
                 BaseOsCircleButton(onClick = onBack) {
                     Icon(
@@ -112,19 +118,26 @@ fun RemoteControlScreen(
                 Text(
                     text = "Remote Control",
                     style = MaterialTheme.typography.headlineSmall,
-                    color = BaseOsColors.InkPrimary
+                    color = BaseOsColors.InkPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BaseOsCircleButton(
                     onClick = {
+                        if (savingShot) return@BaseOsCircleButton
                         val bmp = mirrorBitmap
                         if (bmp == null) {
                             onMessage("No frame ready to capture yet")
                         } else {
-                            MediaExportHelper.saveScreenshot(context, bmp)
-                                .onSuccess(onMessage)
-                                .onFailure { onMessage("Screenshot failed: ${it.message}") }
+                            savingShot = true
+                            scope.launch {
+                                ScreenshotSaver.saveMirrorScreenshot(context, bmp)
+                                    .onSuccess(onMessage)
+                                    .onFailure { onMessage("Screenshot failed: ${it.message}") }
+                                savingShot = false
+                            }
                         }
                     }
                 ) {

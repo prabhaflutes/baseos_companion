@@ -255,7 +255,7 @@ data class LastHandsetLocation(
     val timestampMs: Long = System.currentTimeMillis() - 120_000L,
     val batteryPct: Int = 84,
     val isExample: Boolean = true,
-    val deviceName: String = "BaseOS Handset"
+    val deviceName: String = com.baseos.companion.BrandConfig.HANDSET_DEFAULT_NAME
 )
 
 @Serializable

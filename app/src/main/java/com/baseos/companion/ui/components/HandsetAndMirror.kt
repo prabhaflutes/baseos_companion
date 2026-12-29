@@ -152,7 +152,7 @@ fun MirrorCanvas(
             if (bitmap != null) {
                 Image(
                     bitmap = bitmap.asImageBitmap(),
-                    contentDescription = "BaseOS live screen mirror",
+                    contentDescription = "${com.baseos.companion.BrandConfig.OS_NAME} live screen mirror",
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.FillBounds,
                     filterQuality = FilterQuality.None

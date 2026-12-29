@@ -43,7 +43,7 @@ fun PinPromptDialog(
         text = {
             Column {
                 Text(
-                    text = errorMessage ?: "BaseOS requires the 4-digit Mirror PIN configured on the handset.",
+                    text = errorMessage ?: "${com.baseos.companion.BrandConfig.OS_NAME} requires the 4-digit Mirror PIN configured on the handset.",
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(Modifier.height(12.dp))

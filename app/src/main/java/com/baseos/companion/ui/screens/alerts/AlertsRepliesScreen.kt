@@ -50,12 +50,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.baseos.companion.data.api.AlertAppId
 import com.baseos.companion.data.api.AppAlertRule
 import com.baseos.companion.data.api.QuietHoursConfig
@@ -159,7 +159,7 @@ fun AlertsRepliesScreen(
                             color = BaseOsColors.AmberFg
                         )
                         Text(
-                            "Tap to let BaseOS capture WhatsApp, Telegram, Instagram & OTPs live — even in Demo Mode.",
+                            "Tap to let ${com.baseos.companion.BrandConfig.APP_NAME} capture WhatsApp, Telegram, Instagram & OTPs live — even in Demo Mode.",
                             style = MaterialTheme.typography.bodySmall,
                             color = BaseOsColors.InkPrimary
                         )

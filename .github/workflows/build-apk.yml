@@ -39,13 +39,13 @@ jobs:
 
       - name: Rename APK for easy download
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk BaseOS-Companion-debug.apk
-          ls -lh BaseOS-Companion-debug.apk
+          cp app/build/outputs/apk/debug/app-debug.apk Vachika-debug.apk
+          ls -lh Vachika-debug.apk
 
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: BaseOS-Companion-debug-apk
-          path: BaseOS-Companion-debug.apk
+          name: Vachika-debug-apk
+          path: Vachika-debug.apk
           if-no-files-found: error
           retention-days: 30
