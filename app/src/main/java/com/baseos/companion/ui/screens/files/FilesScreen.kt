@@ -40,6 +40,7 @@ import androidx.compose.material.icons.outlined.FileCopy
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.SdCardAlert
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.rounded.Add
@@ -116,7 +117,8 @@ fun FilesScreen(
     onDelete: (String) -> Unit,
     onFetchBytes: suspend (String) -> Result<ByteArray>,
     onEnableDemoSd: () -> Unit,
-    onMessage: (String) -> Unit
+    onMessage: (String) -> Unit,
+    onOpenOfflineMaps: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -226,6 +228,16 @@ fun FilesScreen(
                     if (!fs.sdReady) NoSdBadge()
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (onOpenOfflineMaps != null) {
+                        BaseOsCircleButton(onClick = onOpenOfflineMaps) {
+                            Icon(
+                                imageVector = Icons.Outlined.Map,
+                                contentDescription = "Offline Maps",
+                                tint = BaseOsColors.ForestGreen,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
                     if (fs.sdReady) {
                         BaseOsCircleButton(onClick = { showNewFolderDialog = true }) {
                             Icon(

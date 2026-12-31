@@ -81,8 +81,12 @@ class DemoHandsetEngine {
             modifiedMs = now - 86_400_000L * 6
         )
         virtualFiles["/memos/memo_001.wav"] = VirtualFile(
-            data = generateGentleChimeWav(),
+            data = generateGentleChimeWav(2.2),
             modifiedMs = now - 3_600_000L * 5
+        )
+        virtualFiles["/memos/memo_002.wav"] = VirtualFile(
+            data = generateGentleChimeWav(3.4),
+            modifiedMs = now - 86_400_000L * 2
         )
         virtualFiles["/contacts.vcf"] = VirtualFile(
             data = buildString {
@@ -104,6 +108,15 @@ class DemoHandsetEngine {
             }.toByteArray(Charsets.UTF_8),
             modifiedMs = now - 86_400_000L
         )
+        virtualFiles["/calllog.txt"] = VirtualFile(
+            data = buildString {
+                appendLine("IN|Mum|+919800000002|142|${now - 1_800_000L}")
+                appendLine("OUT|Dad|+919800000003|58|${now - 7_200_000L}")
+                appendLine("MISSED|Rohan|+919811223344|0|${now - 21_600_000L}")
+                appendLine("IN|Work|+919800000005|215|${now - 86_400_000L}")
+            }.toByteArray(Charsets.UTF_8),
+            modifiedMs = now - 1_800_000L
+        )
         virtualFiles["/maps/patna_z13.565"] = VirtualFile(
             data = ByteArray(18_432) { (it % 251).toByte() },
             modifiedMs = now - 86_400_000L * 10
@@ -120,10 +133,9 @@ class DemoHandsetEngine {
         )
     }
 
-    /** Generates a pleasant 2.2-second 8 kHz 16-bit mono WAV so Voice Memo playback works live in Demo Mode! */
-    private fun generateGentleChimeWav(): ByteArray {
+    /** Generates a pleasant 8 kHz 16-bit mono WAV so Voice Memo playback works live in Demo Mode! */
+    private fun generateGentleChimeWav(durationSec: Double = 2.2): ByteArray {
         val sampleRate = 8000
-        val durationSec = 2.2
         val numSamples = (sampleRate * durationSec).toInt()
         val dataSize = numSamples * 2
         val out = ByteArrayOutputStream(44 + dataSize)

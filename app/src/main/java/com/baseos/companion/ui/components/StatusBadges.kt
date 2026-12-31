@@ -27,7 +27,8 @@ import com.baseos.companion.ui.theme.BaseOsColors
 fun ConnectionStatusPill(
     mode: ConnectionMode,
     version: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null
 ) {
     val (bg, border, dot, text) = when (mode) {
         ConnectionMode.LIVE_CONNECTED -> Quad(
@@ -46,7 +47,7 @@ fun ConnectionStatusPill(
             BaseOsColors.ForestGreenSoft,
             BaseOsColors.MintBannerBorder,
             BaseOsColors.ForestGreen,
-            "Demo • v${version.substringBeforeLast('.')}"
+            "Demo Mode"
         )
         ConnectionMode.LIVE_UNREACHABLE -> Quad(
             BaseOsColors.AmberBg,
@@ -56,28 +57,51 @@ fun ConnectionStatusPill(
         )
     }
 
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(999.dp),
-        color = bg,
-        border = BorderStroke(1.dp, border)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+    val label = if (onClick != null) "$text ▾" else text
+    val fg = if (mode == ConnectionMode.LIVE_UNREACHABLE) BaseOsColors.AmberFg else BaseOsColors.ForestGreen
+
+    if (onClick != null) {
+        Surface(
+            modifier = modifier,
+            shape = RoundedCornerShape(999.dp),
+            color = bg,
+            border = BorderStroke(1.dp, border),
+            onClick = onClick
         ) {
-            Box(
-                modifier = Modifier
-                    .size(7.dp)
-                    .clip(CircleShape)
-                    .background(dot)
-            )
-            Text(
-                text = text,
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = 12.sp),
-                color = if (mode == ConnectionMode.LIVE_UNREACHABLE) BaseOsColors.AmberFg else BaseOsColors.ForestGreen
-            )
+            Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(dot))
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = 12.sp),
+                    color = fg,
+                    maxLines = 1
+                )
+            }
+        }
+    } else {
+        Surface(
+            modifier = modifier,
+            shape = RoundedCornerShape(999.dp),
+            color = bg,
+            border = BorderStroke(1.dp, border)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(dot))
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = 12.sp),
+                    color = fg,
+                    maxLines = 1
+                )
+            }
         }
     }
 }

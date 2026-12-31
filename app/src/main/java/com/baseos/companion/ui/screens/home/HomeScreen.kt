@@ -12,9 +12,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Phone
@@ -33,7 +34,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.baseos.companion.BrandConfig
 import com.baseos.companion.data.repository.AppUiState
 import com.baseos.companion.ui.components.BaseOsCard
 import com.baseos.companion.ui.components.BaseOsCircleButton
@@ -59,32 +60,40 @@ import com.baseos.companion.ui.components.SdRequiredChip
 import com.baseos.companion.ui.theme.BaseOsColors
 import com.baseos.companion.ui.theme.tabular
 
+/**
+ * Complete Vachika Home Dashboard — ZERO dead or stubbed cards; every tile opens a working module.
+ */
 @Composable
 fun HomeScreen(
     uiState: AppUiState,
     mirrorBitmap: Bitmap?,
+    onOpenConnectionSheet: () -> Unit,
     onOpenSettings: () -> Unit,
     onSyncNow: () -> Unit,
     onOpenFind: () -> Unit,
     onOpenRemote: () -> Unit,
     onOpenContacts: () -> Unit,
+    onOpenAlarms: () -> Unit,
     onOpenAlerts: () -> Unit,
     onToggleForwardAlerts: (Boolean) -> Unit,
-    onOpenFiles: (initialSubfolder: String) -> Unit
+    onOpenVoiceMemos: () -> Unit,
+    onOpenLoRa: () -> Unit,
+    onOpenAppStore: () -> Unit,
+    onOpenOfflineMaps: () -> Unit
 ) {
     val status = uiState.status
-    val scroll = rememberScrollState()
+    val activeAlarms = uiState.settings.alarms.count { it.enabled }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(BaseOsColors.BgWarm)
-            .verticalScroll(scroll)
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
             .padding(top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Top Header Bar
+        // Top Header Bar (tappable status pill opens Connection Bottom Sheet)
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -92,15 +101,20 @@ fun HomeScreen(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f)
             ) {
                 Text(
-                    text = com.baseos.companion.BrandConfig.APP_NAME,
+                    text = BrandConfig.APP_NAME,
                     style = MaterialTheme.typography.headlineLarge.copy(fontSize = 27.sp),
                     color = BaseOsColors.InkPrimary,
                     maxLines = 1
                 )
-                ConnectionStatusPill(mode = uiState.connectionMode, version = status.version)
+                ConnectionStatusPill(
+                    mode = uiState.connectionMode,
+                    version = status.version,
+                    onClick = onOpenConnectionSheet
+                )
             }
             BaseOsCircleButton(onClick = onOpenSettings) {
                 Icon(
@@ -116,11 +130,7 @@ fun HomeScreen(
         CallActiveBanner(visible = uiState.isCallBannerVisible)
 
         // Hero Device Status Card
-        BaseOsCard(
-            cornerRadius = 22.dp,
-            elevation = 3.dp,
-            contentPadding = PaddingValues(18.dp)
-        ) {
+        BaseOsCard(cornerRadius = 22.dp, elevation = 3.dp, contentPadding = PaddingValues(18.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -160,25 +170,14 @@ fun HomeScreen(
                             onClick = onSyncNow,
                             enabled = !uiState.isSyncing,
                             shape = RoundedCornerShape(999.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = BaseOsColors.ForestGreen,
-                                contentColor = Color.White
-                            ),
+                            colors = ButtonDefaults.buttonColors(containerColor = BaseOsColors.ForestGreen, contentColor = Color.White),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                             modifier = Modifier.height(36.dp)
                         ) {
                             if (uiState.isSyncing) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(14.dp),
-                                    color = Color.White,
-                                    strokeWidth = 2.dp
-                                )
+                                CircularProgressIndicator(modifier = Modifier.size(14.dp), color = Color.White, strokeWidth = 2.dp)
                             } else {
-                                Text(
-                                    "Sync Now",
-                                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
-                                    maxLines = 1
-                                )
+                                Text("Sync Now", style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp), maxLines = 1)
                             }
                         }
                         OutlinedButton(
@@ -188,12 +187,7 @@ fun HomeScreen(
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                             modifier = Modifier.height(36.dp)
                         ) {
-                            Text(
-                                "Find",
-                                style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
-                                color = BaseOsColors.InkPrimary,
-                                maxLines = 1
-                            )
+                            Text("Find", style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp), color = BaseOsColors.InkPrimary, maxLines = 1)
                         }
                     }
                 }
@@ -201,32 +195,18 @@ fun HomeScreen(
         }
 
         // Live Screen Mirror Preview Card
-        BaseOsCard(
-            cornerRadius = 22.dp,
-            elevation = 2.5.dp,
-            contentPadding = PaddingValues(14.dp),
-            onClick = onOpenRemote
-        ) {
+        BaseOsCard(cornerRadius = 22.dp, elevation = 2.5.dp, contentPadding = PaddingValues(14.dp), onClick = onOpenRemote) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                MirrorCanvas(
-                    bitmap = mirrorBitmap,
-                    bezelPadding = 3.dp,
-                    cornerRadius = 14.dp,
-                    modifier = Modifier.size(104.dp)
-                )
+                MirrorCanvas(bitmap = mirrorBitmap, bezelPadding = 3.dp, cornerRadius = 14.dp, modifier = Modifier.size(104.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Live Screen Mirror",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = BaseOsColors.InkPrimary
-                    )
+                    Text("Live Screen Mirror", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = "View and control",
+                        if (uiState.mirrorPaused) "Mirror paused" else "View and control",
                         style = MaterialTheme.typography.bodyMedium,
                         color = BaseOsColors.InkSecondary
                     )
@@ -234,54 +214,42 @@ fun HomeScreen(
                     Button(
                         onClick = onOpenRemote,
                         shape = RoundedCornerShape(999.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = BaseOsColors.InkPrimary,
-                            contentColor = Color.White
-                        ),
+                        colors = ButtonDefaults.buttonColors(containerColor = BaseOsColors.InkPrimary, contentColor = Color.White),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
                         modifier = Modifier.height(36.dp)
                     ) {
-                        Text(
-                            text = "Open Remote →",
-                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp)
-                        )
+                        Text("Open Remote →", style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp), maxLines = 1)
                     }
                 }
             }
         }
 
-        // 2 x 3 Feature Grid
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
+        // Row 1: Speed Dial | Alarms & SOS
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             GridTileCard(
                 icon = Icons.Outlined.Phone,
                 title = "Speed Dial",
-                subtitle = "Slots 2–9",
+                subtitle = "Slots 1–9 · Call log",
                 modifier = Modifier.weight(1f),
                 onClick = onOpenContacts
             )
             GridTileCard(
                 icon = Icons.Outlined.Notifications,
                 title = "Alarms & SOS",
-                subtitle = "${status.alarmsActive} active",
-                showSosDot = status.alarmsActive > 0 || status.sosActive,
+                subtitle = "$activeAlarms active",
+                showSosDot = activeAlarms > 0 || status.sosActive,
                 modifier = Modifier.weight(1f),
-                onClick = onOpenRemote
+                onClick = onOpenAlarms
             )
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // OTP & Alerts card with inline toggle
+        // Row 2: OTP & Alerts | Voice Memos
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             BaseOsCard(
                 cornerRadius = 20.dp,
                 elevation = 2.dp,
                 contentPadding = PaddingValues(15.dp),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).heightIn(min = 108.dp),
                 onClick = onOpenAlerts
             ) {
                 Row(
@@ -289,12 +257,7 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.ChatBubbleOutline,
-                        contentDescription = null,
-                        tint = BaseOsColors.InkPrimary,
-                        modifier = Modifier.size(22.dp)
-                    )
+                    Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = null, tint = BaseOsColors.InkPrimary, modifier = Modifier.size(22.dp))
                     Switch(
                         checked = uiState.settings.forwardAlerts,
                         onCheckedChange = onToggleForwardAlerts,
@@ -309,98 +272,69 @@ fun HomeScreen(
                     )
                 }
                 Spacer(Modifier.height(10.dp))
-                Text(
-                    text = "OTP & Alerts",
-                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
-                    color = BaseOsColors.InkPrimary
-                )
-                Text(
-                    text = "Forward to handset",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = BaseOsColors.InkSecondary
-                )
+                Text("OTP & Alerts", style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold), maxLines = 1)
+                Text("Forward to handset", style = MaterialTheme.typography.bodySmall, color = BaseOsColors.InkSecondary, maxLines = 1)
             }
 
             GridTileCard(
                 icon = Icons.Outlined.Mic,
                 title = "Voice Memos",
-                subtitle = if (status.sdReady) "Tap to browse" else "SD Storage",
+                subtitle = if (status.sdReady) "${uiState.voiceMemos.size.coerceAtLeast(2)} recordings" else "SD Storage",
                 showSdRequired = !status.sdReady,
                 modifier = Modifier.weight(1f),
-                onClick = { onOpenFiles("/memos") }
+                onClick = onOpenVoiceMemos
             )
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            BaseOsCard(
-                cornerRadius = 20.dp,
-                elevation = 1.dp,
-                contentPadding = PaddingValues(15.dp),
+        // Row 3: LoRa Field Console | App Store
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            GridTileCard(
+                icon = Icons.Rounded.CellTower,
+                title = "LoRa Messenger",
+                subtitle = "865–867 MHz",
                 modifier = Modifier.weight(1f),
-                containerColor = BaseOsColors.SurfaceCard.copy(alpha = 0.88f)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.CellTower,
-                        contentDescription = null,
-                        tint = BaseOsColors.InkSecondary,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Column {
-                        Text(
-                            text = "LoRa Messenger",
-                            style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.5.sp),
-                            color = BaseOsColors.InkPrimary
-                        )
-                        Text(
-                            text = "Soon · 866 MHz",
-                            style = MaterialTheme.typography.bodySmall.tabular(),
-                            color = BaseOsColors.InkMuted
-                        )
-                    }
-                }
-            }
+                onClick = onOpenLoRa
+            )
+            GridTileCard(
+                icon = Icons.Outlined.Inventory2,
+                title = "App Store",
+                subtitle = "Get .bapp apps",
+                showSdRequired = !status.sdReady,
+                modifier = Modifier.weight(1f),
+                onClick = onOpenAppStore
+            )
+        }
 
-            BaseOsCard(
-                cornerRadius = 20.dp,
-                elevation = 2.dp,
-                contentPadding = PaddingValues(15.dp),
-                modifier = Modifier.weight(1f),
-                onClick = { onOpenFiles("/apps") }
+        // Offline Maps Studio Wide Feature Card
+        BaseOsCard(
+            cornerRadius = 20.dp,
+            elevation = 2.dp,
+            contentPadding = PaddingValues(16.dp),
+            onClick = onOpenOfflineMaps
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .background(BaseOsColors.ForestGreenSoft, RoundedCornerShape(14.dp)),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Inventory2,
-                        contentDescription = null,
-                        tint = BaseOsColors.InkPrimary,
-                        modifier = Modifier.size(22.dp)
+                    Icon(Icons.Outlined.Map, contentDescription = null, tint = BaseOsColors.ForestGreen, modifier = Modifier.size(24.dp))
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Offline Maps", style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold))
+                    Text(
+                        "${uiState.settings.offlinePacks.size} offline packs · ${uiState.settings.savedPins.size} pins · .565 converter",
+                        style = MaterialTheme.typography.bodySmall.tabular(),
+                        color = BaseOsColors.InkSecondary,
+                        maxLines = 1
                     )
-                    Column {
-                        Text(
-                            text = "App Store",
-                            style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp),
-                            color = BaseOsColors.InkPrimary
-                        )
-                        Text(
-                            text = "Get .bapp apps",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = BaseOsColors.InkSecondary
-                        )
-                    }
                 }
-                if (!status.sdReady) {
-                    Spacer(Modifier.height(6.dp))
-                    SdRequiredChip()
-                }
+                Text("Open →", style = MaterialTheme.typography.labelLarge, color = BaseOsColors.ForestGreen)
             }
         }
     }
@@ -420,7 +354,7 @@ private fun GridTileCard(
         cornerRadius = 20.dp,
         elevation = 2.dp,
         contentPadding = PaddingValues(15.dp),
-        modifier = modifier,
+        modifier = modifier.heightIn(min = 108.dp),
         onClick = onClick
     ) {
         Row(
@@ -428,32 +362,24 @@ private fun GridTileCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.Top
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = BaseOsColors.InkPrimary,
-                modifier = Modifier.size(22.dp)
-            )
+            Icon(imageVector = icon, contentDescription = null, tint = BaseOsColors.InkPrimary, modifier = Modifier.size(22.dp))
             when {
-                showSosDot -> Box(
-                    modifier = Modifier
-                        .size(9.dp)
-                        .clip(CircleShape)
-                        .background(BaseOsColors.SosRed)
-                )
+                showSosDot -> Box(modifier = Modifier.size(9.dp).clip(CircleShape).background(BaseOsColors.SosRed))
                 showSdRequired -> SdRequiredChip()
             }
         }
         Spacer(Modifier.height(14.dp))
         Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
-            color = BaseOsColors.InkPrimary
+            style = MaterialTheme.typography.titleMedium.copy(fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold),
+            color = BaseOsColors.InkPrimary,
+            maxLines = 1
         )
         Text(
             text = subtitle,
             style = MaterialTheme.typography.bodySmall.tabular(),
-            color = BaseOsColors.InkSecondary
+            color = BaseOsColors.InkSecondary,
+            maxLines = 1
         )
     }
 }

@@ -288,6 +288,136 @@ class BaseOsApiClient {
         primary
     }
 
+    suspend fun uploadChunkedVerified(
+        host: String,
+        pin: String,
+        targetDir: String,
+        fileName: String,
+        bytes: ByteArray,
+        expectedSha256: String? = null,
+        onProgress: (Float, String) -> Unit = { _, _ -> }
+    ): ApiResult<String> = withContext(Dispatchers.IO) {
+        val computedSha = com.baseos.companion.util.HashAndChunking.sha256Hex(bytes)
+        if (!expectedSha256.isNullOrBlank() && !computedSha.equals(expectedSha256, ignoreCase = true)) {
+            return@withContext ApiResult.Error("SHA-256 mismatch before transfer (expected ${expectedSha256.take(8)}…)")
+        }
+        val chunks = com.baseos.companion.util.HashAndChunking.splitIntoChunks(bytes)
+        if (chunks.size <= 1) {
+            onProgress(0.2f, "Uploading $fileName (SHA-256 ${computedSha.take(8)}…)")
+            return@withContext uploadFile(
+                host = host,
+                pin = pin,
+                targetDir = targetDir,
+                fileName = fileName,
+                totalBytes = bytes.size.toLong(),
+                openStream = { bytes.inputStream() },
+                onProgress = { p -> onProgress(p, "Uploading $fileName (${(p * 100).toInt()}%)") }
+            )
+        }
+
+        val uploadId = computedSha.take(16)
+        val normDir = normalizeSdPath(targetDir)
+        for ((index, chunk) in chunks.withIndex()) {
+            val url = buildUrl(
+                host, "/api/fs/upload", pin,
+                mapOf("path" to normDir, "offset" to (index * com.baseos.companion.util.HashAndChunking.DEFAULT_CHUNK_SIZE).toString())
+            ) ?: return@withContext ApiResult.Error("Invalid host")
+
+            val req = Request.Builder()
+                .url(url)
+                .header("X-Upload-Id", uploadId)
+                .header("X-Chunk-Index", index.toString())
+                .header("X-Chunk-Total", chunks.size.toString())
+                .header("X-SHA256", computedSha)
+                .header("X-File-Name", fileName)
+                .post(chunk.toRequestBody(octetMediaType))
+                .build()
+
+            val result = try {
+                transferClient.newCall(req).execute().use { resp ->
+                    when (resp.code) {
+                        200 -> ApiResult.Success(Unit)
+                        403 -> ApiResult.PinRequired
+                        404 -> ApiResult.EndpointUnsupported
+                        else -> ApiResult.Error("Chunk ${index + 1}/${chunks.size} HTTP ${resp.code}", resp.code)
+                    }
+                }
+            } catch (e: IOException) {
+                ApiResult.Error(e.message ?: "Chunk ${index + 1} failed")
+            }
+
+            if (result is ApiResult.EndpointUnsupported) {
+                // Gracefully fall back to single multipart upload on older firmware
+                return@withContext uploadFile(
+                    host = host,
+                    pin = pin,
+                    targetDir = targetDir,
+                    fileName = fileName,
+                    totalBytes = bytes.size.toLong(),
+                    openStream = { bytes.inputStream() },
+                    onProgress = { p -> onProgress(p, "Uploading $fileName (${(p * 100).toInt()}%)") }
+                )
+            }
+            if (result !is ApiResult.Success) {
+                @Suppress("UNCHECKED_CAST")
+                return@withContext result as ApiResult<String>
+            }
+            val frac = (index + 1).toFloat() / chunks.size.toFloat()
+            onProgress(frac, "Chunk ${index + 1}/${chunks.size} · SHA-256 ${computedSha.take(8)}…")
+        }
+        ApiResult.Success("Uploaded $fileName (SHA-256 verified: ${computedSha.take(10)}…)")
+    }
+
+    suspend fun saveAlarms(host: String, pin: String, alarms: List<AlarmItem>): ApiResult<SimpleOkResponse> =
+        postJson(host, "/api/alarms", pin, json.encodeToString(AlarmsPayload(alarms))) { json.decodeFromString(it) }
+
+    suspend fun pushWifiProfile(host: String, pin: String, profile: WifiProfile): ApiResult<SimpleOkResponse> =
+        postJson(host, "/api/wifi", pin, json.encodeToString(profile)) { json.decodeFromString(it) }
+
+    suspend fun setHardwareControls(host: String, pin: String, hw: HardwareControlsState): ApiResult<SimpleOkResponse> =
+        postJson(host, "/api/hardware", pin, json.encodeToString(hw)) { json.decodeFromString(it) }
+
+    suspend fun sendAudioCommand(host: String, pin: String, audio: AudioWorkbenchState): ApiResult<SimpleOkResponse> =
+        postJson(host, "/api/audio", pin, json.encodeToString(audio)) { json.decodeFromString(it) }
+
+    suspend fun sendLoRaPacket(host: String, pin: String, text: String): ApiResult<SimpleOkResponse> =
+        postJson(host, "/api/lora", pin, json.encodeToString(TextInjectRequest(text, true))) { json.decodeFromString(it) }
+
+    suspend fun fetchSerialLogs(host: String, pin: String): ApiResult<String> =
+        withContext(Dispatchers.IO) {
+            val url = buildUrl(host, "/api/logs", pin) ?: return@withContext ApiResult.Error("Invalid host")
+            try {
+                fastClient.newCall(Request.Builder().url(url).get().build()).execute().use { resp ->
+                    when (resp.code) {
+                        200 -> ApiResult.Success(resp.body?.string().orEmpty())
+                        403 -> ApiResult.PinRequired
+                        404 -> ApiResult.EndpointUnsupported
+                        else -> ApiResult.Error("HTTP ${resp.code}", resp.code)
+                    }
+                }
+            } catch (e: IOException) {
+                ApiResult.Error(e.message ?: "Unreachable")
+            }
+        }
+
+    suspend fun factoryResetNvs(host: String, pin: String): ApiResult<SimpleOkResponse> =
+        postJson(host, "/api/factory-reset", pin, json.encodeToString(RebootRequest(true))) { json.decodeFromString(it) }
+
+    suspend fun stageOtaBinary(
+        host: String,
+        pin: String,
+        fileName: String,
+        bytes: ByteArray,
+        onProgress: (Float, String) -> Unit
+    ): ApiResult<String> = uploadChunkedVerified(
+        host = host,
+        pin = pin,
+        targetDir = "/apps",
+        fileName = fileName,
+        bytes = bytes,
+        onProgress = onProgress
+    )
+
     private fun executeUpload(
         host: String,
         endpoint: String,

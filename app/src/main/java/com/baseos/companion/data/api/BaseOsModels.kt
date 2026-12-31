@@ -29,8 +29,8 @@ object BaseOsKeys {
     const val HASH = 19
     const val ACTION = 20   // CALL / Dial / Redial / Answer
     const val AUX1 = 21     // Torch (default SysPrefs.aux1Action)
-    const val PTT_A = 22    // Future LoRa
-    const val PTT_B = 23    // Future LoRa
+    const val PTT_A = 22    // LoRa PTT-A
+    const val PTT_B = 23    // LoRa PTT-B
 }
 
 @Serializable
@@ -64,7 +64,13 @@ data class DeviceStatus(
     @SerialName("largest_block") val largestBlock: Long = 40960,
     @SerialName("total_sram") val totalSram: Long = 327680,
     @SerialName("uptime_sec") val uptimeSec: Long = 0,
-    @SerialName("epoch_sec") val epochSec: Long = 0
+    @SerialName("epoch_sec") val epochSec: Long = 0,
+    @SerialName("active_partition") val activePartition: String = "app0",
+    @SerialName("app1_ready") val app1Ready: Boolean = true,
+    @SerialName("brightness") val brightness: Int = 80,
+    @SerialName("pocket_lock") val pocketLock: Boolean = false,
+    @SerialName("dark_theme") val darkTheme: Boolean = false,
+    @SerialName("sleep_timeout_sec") val sleepTimeoutSec: Int = 30
 )
 
 @Serializable
@@ -76,10 +82,10 @@ data class SpeedDialSlot(
     companion object {
         fun defaults(): List<SpeedDialSlot> = listOf(
             SpeedDialSlot(1, "voice", ""),
-            SpeedDialSlot(2, "Mum", ""),
-            SpeedDialSlot(3, "Dad", ""),
-            SpeedDialSlot(4, "Home", ""),
-            SpeedDialSlot(5, "Work", ""),
+            SpeedDialSlot(2, "Mum", "+919800000002"),
+            SpeedDialSlot(3, "Dad", "+919800000003"),
+            SpeedDialSlot(4, "Home", "+919800000004"),
+            SpeedDialSlot(5, "Work", "+919800000005"),
             SpeedDialSlot(6, "slot 6", ""),
             SpeedDialSlot(7, "slot 7", ""),
             SpeedDialSlot(8, "slot 8", ""),
@@ -89,9 +95,7 @@ data class SpeedDialSlot(
 }
 
 @Serializable
-data class SpeedDialPayload(
-    val slots: List<SpeedDialSlot>
-)
+data class SpeedDialPayload(val slots: List<SpeedDialSlot>)
 
 @Serializable
 data class NotifyPayload(
@@ -106,15 +110,10 @@ data class NotifyPayload(
 )
 
 @Serializable
-data class PendingReply(
-    val id: String,
-    val text: String
-)
+data class PendingReply(val id: String, val text: String)
 
 @Serializable
-data class RepliesPollResponse(
-    val replies: List<PendingReply> = emptyList()
-)
+data class RepliesPollResponse(val replies: List<PendingReply> = emptyList())
 
 @Serializable
 data class SyncRequest(
@@ -123,30 +122,19 @@ data class SyncRequest(
 )
 
 @Serializable
-data class TextInjectRequest(
-    val text: String,
-    val submit: Boolean = false
-)
+data class TextInjectRequest(val text: String, val submit: Boolean = false)
 
 @Serializable
-data class FindRequest(
-    val action: String // "ring" | "flash" | "stop"
-)
+data class FindRequest(val action: String)
 
 @Serializable
-data class TorchRequest(
-    val on: Boolean
-)
+data class TorchRequest(val on: Boolean)
 
 @Serializable
-data class SosRequest(
-    val active: Boolean
-)
+data class SosRequest(val active: Boolean)
 
 @Serializable
-data class RebootRequest(
-    val confirm: Boolean = true
-)
+data class RebootRequest(val confirm: Boolean = true)
 
 @Serializable
 data class FsEntry(
@@ -166,15 +154,10 @@ data class FsListResponse(
 )
 
 @Serializable
-data class FsPathRequest(
-    val path: String
-)
+data class FsPathRequest(val path: String)
 
 @Serializable
-data class FsMoveCopyRequest(
-    val src: String,
-    val dst: String
-)
+data class FsMoveCopyRequest(val src: String, val dst: String)
 
 @Serializable
 data class SimpleOkResponse(
@@ -205,6 +188,7 @@ enum class AlertAppId(
     WHATSAPP("whatsapp", "WhatsApp", "WA", listOf("com.whatsapp", "com.whatsapp.w4b")),
     TELEGRAM("telegram", "Telegram", "TG", listOf("org.telegram.messenger", "org.telegram.messenger.web", "org.thunderdog.challegram")),
     INSTAGRAM("instagram", "Instagram", "IG", listOf("com.instagram.android")),
+    SMS("sms", "SMS", "SM", listOf("com.google.android.apps.messaging", "com.samsung.android.messaging", "com.android.mms")),
     OTP("otp", "Bank & UPI OTPs", "₹", emptyList())
 }
 
@@ -220,7 +204,8 @@ data class AppAlertRule(
     val enabled: Boolean = true,
     val mode: FilterMode = FilterMode.ALL_CONTACTS,
     val vipContacts: List<String> = emptyList(),
-    val muteGroupChats: Boolean = true
+    val muteGroupChats: Boolean = true,
+    val maxPerMinute: Int = 6
 ) {
     fun filterSummary(): String {
         return when {
@@ -230,6 +215,23 @@ data class AppAlertRule(
             vipContacts.isNotEmpty() -> "Selected (${vipContacts.size})"
             else -> "Specific Contacts"
         }
+    }
+}
+
+@Serializable
+data class KeywordFilterRule(
+    val id: String,
+    val label: String,
+    val pattern: String,
+    val isRegex: Boolean = false,
+    val enabled: Boolean = true
+) {
+    companion object {
+        fun defaults(): List<KeywordFilterRule> = listOf(
+            KeywordFilterRule("kw-otp", "UPI / Bank OTP", """\b(otp|upi|debited|credited)\b""", isRegex = true, enabled = true),
+            KeywordFilterRule("kw-delivery", "Delivery Code", """\b(delivery|pin|otp|parcel)\b""", isRegex = true, enabled = true),
+            KeywordFilterRule("kw-urgent", "Urgent Keyword", "urgent", isRegex = false, enabled = true)
+        )
     }
 }
 
@@ -244,13 +246,14 @@ data class CapturedAlert(
     val isGroup: Boolean = false,
     val canReply: Boolean = false,
     val forwarded: Boolean = false,
+    val blockReason: String? = null,
     val repliedWith: String? = null
 )
 
 @Serializable
 data class LastHandsetLocation(
-    val latitude: Double = 28.6139,
-    val longitude: Double = 77.2090,
+    val latitude: Double = 25.5941,
+    val longitude: Double = 85.1376,
     val accuracyMeters: Float = 18f,
     val timestampMs: Long = System.currentTimeMillis() - 120_000L,
     val batteryPct: Int = 84,
@@ -265,6 +268,214 @@ data class QuietHoursConfig(
     val startMinute: Int = 0,
     val endHour: Int = 7,
     val endMinute: Int = 0
+)
+
+// ---------------------------------------------------------------------
+//  Remote Control Key Macros
+// ---------------------------------------------------------------------
+
+@Serializable
+data class KeyMacroStep(val bit: Int, val hold: Boolean = false)
+
+@Serializable
+data class KeyMacro(
+    val id: String,
+    val label: String,
+    val steps: List<KeyMacroStep>
+) {
+    companion object {
+        fun defaults(): List<KeyMacro> = listOf(
+            KeyMacro("call-mum", "Call Mum", listOf(KeyMacroStep(BaseOsKeys.HOME), KeyMacroStep(BaseOsKeys.T9_2, hold = true))),
+            KeyMacro("alarms", "Open Alarms", listOf(KeyMacroStep(BaseOsKeys.HOME), KeyMacroStep(BaseOsKeys.MENU), KeyMacroStep(BaseOsKeys.DOWN), KeyMacroStep(BaseOsKeys.SELECT))),
+            KeyMacro("lock", "Toggle Pocket Lock", listOf(KeyMacroStep(BaseOsKeys.STAR, hold = true))),
+            KeyMacro("home", "Home", listOf(KeyMacroStep(BaseOsKeys.HOME)))
+        )
+    }
+}
+
+// ---------------------------------------------------------------------
+//  Alarms, Timer & SOS
+// ---------------------------------------------------------------------
+
+@Serializable
+data class AlarmItem(
+    val id: String,
+    val hour: Int,
+    val minute: Int,
+    val label: String = "Alarm",
+    val repeatDays: List<Int> = listOf(1, 2, 3, 4, 5), // 1=Mon .. 7=Sun
+    val enabled: Boolean = true
+) {
+    companion object {
+        fun defaults(): List<AlarmItem> = listOf(
+            AlarmItem("a1", 6, 30, "Morning Walk", listOf(1, 2, 3, 4, 5, 6), true),
+            AlarmItem("a2", 9, 0, "Work Check-in", listOf(1, 2, 3, 4, 5), true)
+        )
+    }
+}
+
+@Serializable
+data class AlarmsPayload(val alarms: List<AlarmItem>)
+
+@Serializable
+data class SosConfig(
+    val primaryName: String = "Mum",
+    val primaryNumber: String = "+919800000002",
+    val sirenEnabled: Boolean = true,
+    val lastCheckMs: Long? = null,
+    val lastCheckOk: Boolean? = null
+)
+
+// ---------------------------------------------------------------------
+//  Contacts Sync & Call Log
+// ---------------------------------------------------------------------
+
+@Serializable
+data class ContactRecord(
+    val name: String,
+    val number: String
+)
+
+@Serializable
+enum class CallLogType { INCOMING, OUTGOING, MISSED }
+
+@Serializable
+data class CallLogEntry(
+    val id: String,
+    val name: String,
+    val number: String,
+    val type: CallLogType,
+    val timestampMs: Long,
+    val durationSec: Int
+)
+
+// ---------------------------------------------------------------------
+//  Voice Memos
+// ---------------------------------------------------------------------
+
+@Serializable
+data class VoiceMemoMeta(
+    val fileName: String,
+    val path: String,
+    val sizeBytes: Long,
+    val durationSec: Int,
+    val createdMs: Long,
+    val transcript: String? = null
+)
+
+// ---------------------------------------------------------------------
+//  App Store (`.bapp`)
+// ---------------------------------------------------------------------
+
+@Serializable
+data class StoreAppItem(
+    val id: String,
+    val name: String,
+    val fileName: String,
+    val version: String,
+    val sizeBytes: Int,
+    val description: String,
+    val sha256: String = "",
+    val installedVersion: String? = null
+) {
+    val isInstalled: Boolean get() = installedVersion != null
+    val hasUpdate: Boolean get() = installedVersion != null && installedVersion != version
+}
+
+// ---------------------------------------------------------------------
+//  Offline Maps & Saved Places
+// ---------------------------------------------------------------------
+
+@Serializable
+data class SavedMapPin(
+    val id: String,
+    val label: String,
+    val latitude: Double,
+    val longitude: Double,
+    val category: String = "Custom", // Home, Work, Custom
+    val createdMs: Long = System.currentTimeMillis()
+) {
+    companion object {
+        fun defaults(): List<SavedMapPin> = listOf(
+            SavedMapPin("pin-home", "Home", 25.5941, 85.1376, "Home"),
+            SavedMapPin("pin-work", "Work", 25.6093, 85.1235, "Work")
+        )
+    }
+}
+
+@Serializable
+data class OfflineMapPack(
+    val id: String,
+    val name: String,
+    val centerLat: Double,
+    val centerLon: Double,
+    val radiusKm: Double,
+    val minZoom: Int,
+    val maxZoom: Int,
+    val tileCount: Int,
+    val sizeBytes: Long,
+    val file565Name: String,
+    val createdMs: Long = System.currentTimeMillis(),
+    val pushedToHandset: Boolean = false
+)
+
+// ---------------------------------------------------------------------
+//  LoRa Field Console (865-867 MHz IN865)
+// ---------------------------------------------------------------------
+
+@Serializable
+data class LoRaMessage(
+    val id: String,
+    val direction: String, // "TX" | "RX"
+    val text: String,
+    val rssiDbm: Int,
+    val snrDb: Float,
+    val status: String, // "ACKED" | "QUEUED" | "SENT" | "RECEIVED"
+    val timestampMs: Long
+)
+
+// ---------------------------------------------------------------------
+//  Settings: Wi-Fi Vault, Hardware Controls, Audio Workbench, Serial Log
+// ---------------------------------------------------------------------
+
+@Serializable
+data class WifiProfile(
+    val id: String,
+    val ssid: String,
+    val password: String,
+    val captivePortalHint: Boolean = false
+)
+
+@Serializable
+data class HardwareControlsState(
+    val pocketLock: Boolean = false,
+    val brightnessPct: Int = 80,
+    val sleepTimeoutSec: Int = 30,
+    val darkTheme: Boolean = false
+)
+
+@Serializable
+data class AudioWorkbenchState(
+    val micGainPreset: String = "Balanced", // Low, Balanced, Loud
+    val speakerGainPreset: String = "Balanced",
+    val ringtoneVolume: Int = 11, // 0..15
+    val loopbackActive: Boolean = false,
+    val lastLoopbackResult: String? = null
+)
+
+@Serializable
+data class VachikaConfigBackup(
+    val appVersion: String = "1.0.0",
+    val exportedAtMs: Long = System.currentTimeMillis(),
+    val vipRules: List<AppAlertRule> = emptyList(),
+    val keywordRules: List<KeywordFilterRule> = emptyList(),
+    val quickReplies: List<String> = emptyList(),
+    val speedDial: List<SpeedDialSlot> = emptyList(),
+    val wifiVault: List<WifiProfile> = emptyList(),
+    val macros: List<KeyMacro> = emptyList(),
+    val alarms: List<AlarmItem> = emptyList(),
+    val sosConfig: SosConfig = SosConfig(),
+    val savedPins: List<SavedMapPin> = emptyList()
 )
 
 sealed class ApiResult<out T> {

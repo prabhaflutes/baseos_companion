@@ -18,11 +18,12 @@ import java.util.Calendar
  */
 class BaseOsNotificationListener : NotificationListenerService() {
 
+    private val relayGate = OtpParser.RelayGate()
+
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         sbn ?: return
         if (sbn.packageName == packageName) return
         val n = sbn.notification ?: return
-        // Ignore ongoing/summary notifications
         if ((n.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
         if ((n.flags and Notification.FLAG_ONGOING_EVENT) != 0) return
 
@@ -51,14 +52,22 @@ class BaseOsNotificationListener : NotificationListenerService() {
         val settings = repo.state.value.settings
         val rule = settings.rules.firstOrNull { it.appId == appId }
         val cal = Calendar.getInstance()
-        val shouldForward = OtpParser.shouldForward(
+        val nowMs = System.currentTimeMillis()
+        val isDup = settings.dedupAlerts && relayGate.checkDuplicate(appId, sender, body, nowMs)
+        val isRateLimited = !isDup && relayGate.checkRateLimitExceeded(appId, rule?.maxPerMinute ?: 0, nowMs)
+
+        val decision = OtpParser.evaluate(
             appId = appId,
             sender = if (appId == AlertAppId.OTP) title else sender,
+            body = body,
             isGroup = isGroup,
             rule = rule,
+            keywordRules = settings.keywordRules,
             quietHours = settings.quietHours,
             hour = cal.get(Calendar.HOUR_OF_DAY),
-            minute = cal.get(Calendar.MINUTE)
+            minute = cal.get(Calendar.MINUTE),
+            isDuplicate = isDup,
+            rateLimited = isRateLimited
         )
 
         repo.onIncomingNotification(
@@ -70,9 +79,10 @@ class BaseOsNotificationListener : NotificationListenerService() {
                 otp = otp,
                 timestampMs = sbn.postTime,
                 isGroup = isGroup,
-                canReply = replyHandle != null
+                canReply = replyHandle != null,
+                blockReason = decision.reason
             ),
-            shouldForward = shouldForward
+            shouldForward = decision.forward
         )
     }
 
